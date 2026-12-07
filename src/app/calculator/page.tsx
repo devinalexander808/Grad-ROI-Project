@@ -251,6 +251,9 @@ export default function CalculatorPage() {
 
   // The College Scorecard program in play: one picked on this page wins, else
   // the one picked on the Start screen when the user came from there.
+  const [lastPick, setLastPick] = useState<ScorecardChoice | undefined>(
+    undefined,
+  );
   const [pickedHere, setPickedHere] = useState<{
     choice: ScorecardChoice | undefined;
   } | null>(null);
@@ -424,6 +427,10 @@ export default function CalculatorPage() {
   // fill (Build 9). Anything typed there is kept.
   const chooseScorecard = (choice: ScorecardChoice | undefined) => {
     setPickedHere({ choice });
+    // "Pick a different program" clears the choice first; remember the last
+    // real pick so its starting numbers can still be swapped out.
+    const previous = program?.scorecard ?? lastPick;
+    setLastPick(choice ?? previous);
     const current = {
       name: program?.name ?? "",
       tuition: program?.tuition == null ? "" : String(program.tuition),
@@ -432,7 +439,7 @@ export default function CalculatorPage() {
     const next =
       choice === undefined
         ? current
-        : withStartingNumbers(current, program?.scorecard, choice);
+        : withStartingNumbers(current, previous, choice);
     const tuition = next.tuition === "" ? null : Number(next.tuition);
     const years = next.years === "" ? null : Number(next.years);
     saveProgram({

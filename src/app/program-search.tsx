@@ -264,7 +264,7 @@ export default function ProgramSearch({
             </option>
             {choosable.map((p, i) => (
               <option key={`${p.code}-${p.credentialLevel}`} value={i}>
-                {p.title} — {p.credentialTitle}
+                {programLabel(school?.id, p)}
               </option>
             ))}
           </select>
@@ -277,6 +277,22 @@ export default function ProgramSearch({
       </label>
     </div>
   );
+}
+
+/**
+ * Dropdown label (Build 9): the program's everyday name when it's a checked
+ * Cal Poly program, e.g. "MS Business Analytics (filed as Management
+ * Sciences and Quantitative Methods)"; otherwise Scorecard's field name.
+ */
+export function programLabel(
+  schoolId: number | undefined,
+  program: Pick<ProgramFigures, "code" | "title" | "credentialTitle">,
+): string {
+  const checked =
+    schoolId === undefined ? null : checkedProgram(schoolId, program.code);
+  return checked
+    ? `${checked.name} (filed as ${program.title})`
+    : `${program.title} — ${program.credentialTitle}`;
 }
 
 /** The three Scorecard figures for a chosen program, blanks included. */

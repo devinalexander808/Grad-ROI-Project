@@ -466,6 +466,21 @@ One entry per commit, oldest first. Built with Claude Code; deployed on Vercel.
 - **Not doing:** BLS 25th-percentile pay as the fallback (needs new BLS series
   and cache; the Cal Poly demo path never uses the fallback).
 
+## 2026-12-06 — Program dropdown shows everyday names; fix Calculator switch bug
+
+- **Built:** The program dropdown now shows Cal Poly programs by the names
+  people know, with Scorecard's field in brackets: "MS Business Analytics
+  (filed as Management Sciences and Quantitative Methods)", "MBA (filed as
+  Business Administration, …)", "MS Quantitative Economics (filed as
+  Economics)". Other schools keep Scorecard's names. 110 tests (2 new).
+- **Prompt intent:** On the live site the MSBA looked missing, because the
+  dropdown only used Scorecard's name for it.
+- **Bugs:** The Calculator page's picker had the same "forgets the last pick"
+  bug fixed on the Start screen in Build 8: after "Pick a different program",
+  switching MBA → MSBA saved the MBA's $48,452 / 2 years under the MSBA.
+  Fixed by remembering the last pick there too; checked in the browser
+  (MSBA → MBA → MSBA saves $38,733 / 1 year).
+
 ## How I work with Claude Code
 
 1. **One bounded task at a time.** Each prompt names the files, the exact
