@@ -1,5 +1,7 @@
 "use client";
 
+import { checkedProgram } from "@/lib/program-defaults";
+import { SCHOOL_SCOPE } from "@/lib/program-scope";
 import { useEffect, useRef, useState } from "react";
 import { formatDollars } from "@/lib/format";
 import type {
@@ -135,8 +137,11 @@ export default function ProgramSearch({
       <div className="rounded-md border border-hairline bg-plane p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-sm font-medium text-ink">
-            {value.title}, {value.credentialTitle}
+            {checkedProgram(value.schoolId, value.code)?.name ??
+              `${value.title}, ${value.credentialTitle}`}
             <span className="block text-xs font-normal text-ink-secondary">
+              {checkedProgram(value.schoolId, value.code) !== null &&
+                `Filed as ${value.title}, ${value.credentialTitle} · `}
               {value.schoolName} · CIP {value.code.slice(0, 2)}.{value.code.slice(2)}
             </span>
           </p>
@@ -183,6 +188,7 @@ export default function ProgramSearch({
             />
           </span>
           <span className="mt-1 block text-xs text-muted">
+            {SCHOOL_SCOPE.kind === "ids" ? `For now: ${SCHOOL_SCOPE.label} only. ` : ""}
             Data from College Scorecard, U.S. Department of Education.
           </span>
         </label>
@@ -253,7 +259,7 @@ export default function ProgramSearch({
                 : programs.state === "loading"
                   ? "Loading programs…"
                   : choosable.length === 0
-                    ? "No graduate programs listed"
+                    ? "No business master’s programs listed"
                     : `Choose one of ${choosable.length}`}
             </option>
             {choosable.map((p, i) => (
@@ -295,13 +301,28 @@ export function ScorecardFigures({ choice }: { choice: ScorecardChoice }) {
                 </span>
               )}{" "}
               <ConfidenceBadge confidence={figure.confidence} />
-              <span className="mt-0.5 block text-xs text-muted">{figure.note}</span>
+              <span className="mt-0.5 block text-xs text-muted">
+                {figure.note}
+                {figure.sourceUrl && (
+                  <>
+                    {" "}
+                    <a
+                      href={figure.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline hover:text-ink"
+                    >
+                      Source
+                    </a>
+                  </>
+                )}
+              </span>
             </dd>
           </div>
         ))}
       </dl>
       <p className="mt-2 text-xs text-muted">
-        Source: {choice.source}, {choice.asOf}. Federal-aid recipients only.
+        Pay and debt: {choice.source}, {choice.asOf}. Federal-aid recipients only.
       </p>
     </div>
   );

@@ -213,18 +213,46 @@ the feature.
 
 ---
 
-## Build 8 — Business master's only
+## Build 8 — Business master's only (California)
 
-**Goal:** Program search covers only business master's degrees, MBA,
-MS Business Analytics, MS Finance and MS Accounting, with sensible starting
-numbers for each, so results are narrower and more realistic.
+**Goal:** Program search covers only business master's degrees at California
+schools, with checked starting numbers for Cal Poly SLO, so results are
+narrower and more realistic. Decided 2026-12-06.
 
-**Acceptance checks (draft; settle before `/build 8`):**
-- Program search offers only those four degree types; other programs no
-  longer appear.
-- Each type has a default tuition and length, each shown with its source
-  and year, or labelled as an assumption the user can change.
-- Typing your own program details still works.
+**Acceptance checks:**
+- School search returns California schools only.
+- A school's program list shows only master's programs (credential level 5)
+  in these College Scorecard fields: Business Administration (MBA, CIP 52.02),
+  Accounting (52.03), Finance (52.08), Management Sciences and Quantitative
+  Methods (52.13, where Cal Poly files its MSBA), and Data/Business Analytics
+  (30.71), if Scorecard uses that code. A school with none says so plainly.
+- **Cal Poly extra:** Cal Poly's MS Quantitative Economics (MSQE) also
+  appears in its list, even though Scorecard files it under Economics
+  (CIP 45.06). This is a Cal Poly-only rule, labelled in the code; Economics
+  is not added for other schools. (Chosen 2026-12-06 because the demo
+  compares Cal Poly programs.)
+- **Hidden for now:** Cal Poly's accounting master's (CIP 52.03) is left out
+  of its list (chosen 2026-12-06); accounting still counts at other schools.
+- **Checked tuition, Cal Poly SLO only** (2026–27, U.S./CA-resident rates,
+  tuition and required fees, excluding books, housing and personal costs).
+  Each figure is shown with its source link and year, and labelled sourced or
+  calculated:
+
+  | Program | Total | Length | Basis |
+  |---|---|---|---|
+  | MS Business Analytics | $38,733 | 1 year | Sourced: [MSBA apply page](https://orfalea.calpoly.edu/graduate-programs/ms-business-analytics/apply), academic year = whole program |
+  | MS Quantitative Economics | $33,840 | 0.83 years (10 months) | Sourced: [MSQE apply page](https://orfalea.calpoly.edu/graduate-programs/ms-economics/apply); length from the 2026–28 catalog |
+  | MBA | $48,452 | 2 years (48 semester units) | Calculated: $24,226 one-year CA-resident total from the [MBA apply page](https://orfalea.calpoly.edu/graduate-programs/mba/apply) × 2 years; assumes year 2 costs the same |
+
+  Every other school keeps a blank tuition box with the "check the program's
+  website" note. No figure is invented or estimated.
+- **Typical length by degree type** (non-Cal Poly schools): MBA 2 years;
+  MS Business Analytics, Finance and Accounting 1 year. Shown as "typical,
+  change it," never as a sourced figure.
+- **Job quick picks:** a short row of one-click business jobs (e.g. financial
+  analyst, accountant, data scientist, management analyst), each mapped to a
+  verified SOC code. Typing any job title still works.
+- Earnings and debt still come from Scorecard with confidence labels, as now.
 - `npm test` and `npm run build` pass.
 
 ---

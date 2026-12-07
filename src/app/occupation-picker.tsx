@@ -8,6 +8,7 @@ import {
   type OccupationApiPayload,
 } from "@/lib/bls";
 import {
+  BUSINESS_QUICK_PICKS,
   findOccupation,
   searchOccupations,
   type Occupation,
@@ -216,7 +217,14 @@ export default function OccupationPicker({
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
+      <QuickPicks
+        soc={value.onet === undefined ? soc : null}
+        onPick={(next) => onChange({ ...value, soc: next, onet: undefined })}
+      />
       <OccupationSearch
+        // Remount when the job changes from outside (a quick pick), so the
+        // search box shows the new title.
+        key={`${soc}:${value.onet?.code ?? ""}`}
         soc={soc}
         onet={value.onet}
         onSelect={(next, onet) => onChange({ ...value, soc: next, onet })}
@@ -267,6 +275,44 @@ export default function OccupationPicker({
               : "Adds local figures next to the state and national ones."}
           </span>
         </label>
+      </div>
+    </div>
+  );
+}
+
+/** One-click business jobs (PLAN Build 8); typing any job still works. */
+function QuickPicks({
+  soc,
+  onPick,
+}: {
+  /** The current seed job, or null when an O*NET job is chosen. */
+  soc: string | null;
+  onPick: (soc: string) => void;
+}) {
+  return (
+    <div className="sm:col-span-2">
+      <span className="text-xs font-medium text-muted">Common business jobs</span>
+      <div className="mt-1 flex flex-wrap gap-2">
+        {BUSINESS_QUICK_PICKS.map((code) => {
+          const occupation = findOccupation(code);
+          if (occupation === null) return null;
+          const chosen = code === soc;
+          return (
+            <button
+              key={code}
+              type="button"
+              aria-pressed={chosen}
+              onClick={() => onPick(code)}
+              className={`rounded-full border px-3 py-1 text-xs ${
+                chosen
+                  ? "border-accent bg-accent text-white"
+                  : "border-hairline text-ink-secondary hover:border-accent hover:text-ink"
+              }`}
+            >
+              {occupation.title}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

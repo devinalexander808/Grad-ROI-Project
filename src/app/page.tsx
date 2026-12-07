@@ -21,6 +21,7 @@ import OccupationPicker, {
   type JobChoice,
   type Load,
 } from "./occupation-picker";
+import { startingNumbers, withStartingNumbers } from "@/lib/program-defaults";
 import ProgramSearch from "./program-search";
 import SavePath from "./save-path";
 
@@ -75,6 +76,9 @@ function StartForm() {
   const [scorecard, setScorecard] = useState<ScorecardChoice | undefined>(
     () => readProgram()?.scorecard,
   );
+  // The last program picked, kept after "Pick a different program" clears
+  // the choice, so its starting numbers can still be swapped out.
+  const [lastPick, setLastPick] = useState<ScorecardChoice | undefined>(scorecard);
   const [choice, setChoice] = useState<JobChoice>(initialChoice);
   // Asks BLS and saves the choice for the calculator, as the Job page does.
   const load = useOccupationLookup(choice);
@@ -89,13 +93,16 @@ function StartForm() {
     setProgram(next);
     saveProgram(fromProgramFields(next, scorecard));
   };
-  // Picking a Scorecard program names it if the user hasn't. Tuition and
-  // length stay as typed: Scorecard reports neither for graduate programs.
+  // Picking a Scorecard program fills in its starting numbers (Build 8):
+  // checked tuition and length for Cal Poly, a typical length elsewhere. A
+  // field is only replaced when it is blank or still holds the previous
+  // program's starting number, so anything the user typed stays.
   const chooseScorecard = (next: ScorecardChoice | undefined) => {
     const fields =
-      next !== undefined && program.name.trim() === ""
-        ? { ...program, name: `${next.title}, ${next.schoolName}` }
-        : program;
+      next === undefined
+        ? program
+        : withStartingNumbers(program, scorecard ?? lastPick, next);
+    if (next !== undefined) setLastPick(next);
     setProgram(fields);
     setScorecard(next);
     saveProgram(fromProgramFields(fields, next));
@@ -168,7 +175,7 @@ function StartForm() {
         <p className="mt-4 mb-3 text-xs text-muted">
           {scorecard === undefined
             ? "Can’t find it? Type the details in yourself."
-            : "Scorecard doesn’t report graduate tuition or program length, so add them here."}
+            : startingNumbers(scorecard.schoolId, scorecard.code, scorecard.schoolName).note}
         </p>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field

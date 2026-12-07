@@ -131,16 +131,53 @@ describe("pickDebt", () => {
 });
 
 describe("summarizePrograms", () => {
-  it("keeps graduate programs only, drops the trailing period, and never fills tuition", () => {
-    const programs = summarizePrograms([AG_BACHELORS, MSQM_MASTERS, AG_MASTERS]);
-    expect(programs.map((p) => p.title)).toEqual([
-      "Agriculture, General",
-      "Management Sciences and Quantitative Methods",
+  const CAL_POLY = 110422;
+  const OTHER_SCHOOL = 999999;
+
+  const MSQE_MASTERS: RawProgram = {
+    code: "4506",
+    title: "Economics.",
+    credential: { level: 5, title: "Master's Degree" },
+  };
+  const MBA_MASTERS: RawProgram = {
+    code: "5202",
+    title: "Business Administration, Management and Operations.",
+    credential: { level: 5, title: "Master's Degree" },
+  };
+  const BUSINESS_DOCTORATE: RawProgram = {
+    code: "5202",
+    title: "Business Administration, Management and Operations.",
+    credential: { level: 7, title: "Doctoral Degree" },
+  };
+  const BUSINESS_CERTIFICATE: RawProgram = {
+    code: "5213",
+    title: "Management Sciences and Quantitative Methods.",
+    credential: { level: 4, title: "Post-baccalaureate Certificate" },
+  };
+
+  it("keeps business master's only, drops the trailing period, and never fills tuition", () => {
+    const programs = summarizePrograms(
+      [AG_BACHELORS, MSQM_MASTERS, AG_MASTERS, MBA_MASTERS, BUSINESS_DOCTORATE, BUSINESS_CERTIFICATE],
+      OTHER_SCHOOL,
+    );
+    expect(programs.map((p) => [p.code, p.credentialLevel])).toEqual([
+      ["5202", 5],
+      ["5213", 5],
     ]);
-    for (const p of programs) {
-      expect(p.credentialLevel).toBeGreaterThanOrEqual(5);
-      expect(p.tuition.value).toBeNull();
-    }
+    expect(programs[1].title).toBe("Management Sciences and Quantitative Methods");
+    for (const p of programs) expect(p.tuition.value).toBeNull();
+  });
+
+  it("adds Economics (MSQE) at Cal Poly SLO only", () => {
+    const atCalPoly = summarizePrograms([MSQM_MASTERS, MSQE_MASTERS], CAL_POLY);
+    expect(atCalPoly.map((p) => p.code)).toEqual(["4506", "5213"]);
+
+    const elsewhere = summarizePrograms([MSQM_MASTERS, MSQE_MASTERS], OTHER_SCHOOL);
+    expect(elsewhere.map((p) => p.code)).toEqual(["5213"]);
+  });
+
+  it("is empty for a school with no business master's", () => {
+    expect(summarizePrograms([AG_BACHELORS, AG_MASTERS], OTHER_SCHOOL)).toEqual([]);
   });
 });
 

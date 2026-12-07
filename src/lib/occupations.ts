@@ -395,3 +395,18 @@ export function searchOccupations(query: string): Occupation[] {
       o.soc.includes(needle),
   );
 }
+
+/**
+ * One-click business jobs above the job search (PLAN Build 8), matched to
+ * the Cal Poly MSBA, MBA and MSQE. Every code is in the verified seed table
+ * above, so each pick resolves without O*NET.
+ */
+export const BUSINESS_QUICK_PICKS: readonly string[] = [
+  "132051", // Financial analyst
+  "152051", // Data scientist
+  "131111", // Management analyst
+  "152031", // Operations research analyst
+  "113031", // Financial manager
+  "131161", // Market research analyst
+  "193011", // Economist
+];

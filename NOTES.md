@@ -414,6 +414,33 @@ One entry per commit, oldest first. Built with Claude Code; deployed on Vercel.
   and news (Build 7); next are Build 8 (business master's only) and Build 9
   (simpler and faster), then demo rehearsal. See PLAN.md.
 
+## 2026-12-06 — Narrow programs to business master's; Cal Poly tuition (Build 8)
+
+- **Built:** PLAN Build 8, first stage. School search covers Cal Poly SLO
+  only for now (`src/lib/program-scope.ts`; widening to all of California is
+  one setting). A school's list shows only master's programs in five business
+  fields (CIP 52.02 MBA, 52.03 accounting, 52.08 finance, 52.13 management
+  science, 30.71 data analytics), plus Cal Poly's MS Quantitative Economics
+  (Economics, 45.06) as a labelled Cal Poly-only extra; Cal Poly's accounting
+  master's is hidden for now. Picking a Cal Poly program fills in checked
+  2026–27 tuition and length from Cal Poly's own pages
+  (`src/lib/program-defaults.ts`): MSBA $38,733 / 1 year and MSQE $33,840 /
+  0.83 years (sourced, High), MBA $48,452 / 2 years (calculated: $24,226 one-
+  year CA-resident total × 2, Medium). Each shows Cal Poly's note and a Source
+  link; the card names the program (e.g. "MS Business Analytics") and says
+  how Scorecard files it. Other schools get a typical length by degree type,
+  labelled typical, and a blank tuition box. Typed numbers are never
+  overwritten. Seven one-click business jobs sit above the job search (all
+  from the verified seed table). 105 tests (20 new).
+- **Prompt intent:** Answer "narrow the programs" and make the demo numbers
+  realistic and defensible, starting with the programs I know.
+- **Bugs:** After "Pick a different program", choosing another program kept
+  the previous program's tuition and length, because the page forgot what it
+  had filled in. Fixed by remembering the last pick; checked in the browser
+  (MSBA → MBA now swaps $38,733 / 1 for $48,452 / 2).
+- **Not yet:** the Calculator page's own program picker doesn't fill in Cal
+  Poly tuition (the Start screen does); search isn't widened to California.
+
 ## How I work with Claude Code
 
 1. **One bounded task at a time.** Each prompt names the files, the exact

@@ -28,6 +28,12 @@
 
 import { createHash } from "node:crypto";
 import { readCache, writeCache } from "./cache";
+import { checkedProgram } from "./program-defaults";
+import {
+  programInScope,
+  schoolInScope,
+  schoolScopeParams,
+} from "./program-scope";
 
 export const SCORECARD_ENDPOINT =
   "https://api.data.gov/ed/collegescorecard/v1/schools";
@@ -73,6 +79,8 @@ export interface Figure {
   confidence: Confidence | null;
   /** Plain language: what the number is, or why it is missing. */
   note: string;
+  /** Link to the page the figure came from, when it isn't Scorecard. */
+  sourceUrl?: string;
 }
 
 export interface ProgramFigures {
@@ -87,7 +95,7 @@ export interface ProgramFigures {
   firstYearEarnings: Figure;
   /** Federal loan debt at completion (Stafford + Grad PLUS) → default B. */
   typicalDebt: Figure;
-  /** Always blank today; see the module comment. */
+  /** Blank unless hand-checked (program-defaults.ts, Build 8). */
   tuition: Figure;
 }
 
@@ -258,14 +266,14 @@ const NO_TUITION: Figure = {
   note: "College Scorecard doesn’t report graduate tuition. Check the program’s own website.",
 };
 
-/** Graduate programs at one school, each with its figures picked. */
-export function summarizePrograms(raw: RawProgram[]): ProgramFigures[] {
+/**
+ * One school's business master's programs (PLAN Build 8, program-scope.ts),
+ * each with its figures picked. Earnings fallbacks still look across every
+ * graduate program at the school, so the full list goes to pickEarnings.
+ */
+export function summarizePrograms(raw: RawProgram[], schoolId: number): ProgramFigures[] {
   return raw
-    .filter(
-      (p) =>
-        typeof p.code === "string" &&
-        (p.credential?.level ?? 0) >= GRADUATE_LEVEL,
-    )
+    .filter((p) => programInScope(p, schoolId))
     .map((p) => ({
       code: p.code as string,
       title: cleanTitle(p.title),
@@ -273,12 +281,24 @@ export function summarizePrograms(raw: RawProgram[]): ProgramFigures[] {
       credentialTitle: p.credential?.title ?? "Graduate credential",
       firstYearEarnings: pickEarnings(p, raw),
       typicalDebt: pickDebt(p),
-      tuition: NO_TUITION,
+      tuition: checkedTuition(schoolId, p.code as string),
     }))
     .sort(
       (a, b) =>
         a.title.localeCompare(b.title) || a.credentialLevel - b.credentialLevel,
     );
+}
+
+/** Hand-checked tuition when there is one (Build 8), else an honest blank. */
+function checkedTuition(schoolId: number, code: string): Figure {
+  const checked = checkedProgram(schoolId, code);
+  if (!checked) return NO_TUITION;
+  return {
+    value: checked.tuition,
+    confidence: checked.basis === "sourced" ? "High" : "Medium",
+    note: checked.tuitionNote,
+    sourceUrl: checked.sourceUrl,
+  };
 }
 
 /** "latest available, retrieved Oct 2026". */
@@ -448,18 +468,24 @@ function toSchool(row: RawSchoolRow): SchoolMatch | null {
   };
 }
 
-/** Up to 8 schools whose name matches, largest first. */
+/** Up to 8 in-scope schools whose name matches, largest first. */
 export async function searchSchools(name: string): Promise<SchoolMatch[]> {
   const { results: rows } = await query<RawSchoolRow>({
     "school.name": name,
+    ...schoolScopeParams(),
     fields: "id,school.name,school.city,school.state",
     sort: "latest.student.size:desc",
     per_page: "8",
   });
-  return rows.map(toSchool).filter((s): s is SchoolMatch => s !== null);
+  return rows
+    .map(toSchool)
+    .filter((s): s is SchoolMatch => s !== null && schoolInScope(s));
 }
 
-/** One school's graduate programs, or null when the id matches no school. */
+/**
+ * One school's business master's programs, or null when the id matches no
+ * school or the school is outside the scope (program-scope.ts).
+ */
 export async function getSchoolPrograms(id: number): Promise<SchoolPrograms | null> {
   const { results: rows, fetchedAt } = await query<RawSchoolRow>({
     id: String(id),
@@ -468,11 +494,11 @@ export async function getSchoolPrograms(id: number): Promise<SchoolPrograms | nu
   });
   const row = rows[0];
   const school = row ? toSchool(row) : null;
-  if (!row || !school) return null;
+  if (!row || !school || !schoolInScope(school)) return null;
 
   return {
     school,
-    programs: summarizePrograms(row[PROGRAM_PREFIX] ?? []),
+    programs: summarizePrograms(row[PROGRAM_PREFIX] ?? [], school.id),
     source: SCORECARD_SOURCE,
     asOf: asOfLabel(fetchedAt),
   };
