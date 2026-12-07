@@ -1,39 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { browserSupabase } from "@/lib/supabase/browser";
+import { useState } from "react";
+import { useSignedInUser } from "@/lib/supabase/use-user";
 
 /**
- * The right end of the nav: "Sign in", or the signed-in email and "Sign out"
- * (PLAN Build 6, part a). Renders nothing until the browser knows which, and
- * nothing at all when sign-in isn't set up.
+ * The right end of the nav: "Sign in", or the user's saved paths, their email
+ * and "Sign out" (PLAN Build 6). Renders nothing until the browser knows
+ * which, and nothing at all when sign-in isn't set up.
  */
 export default function AuthStatus() {
-  // undefined: not known yet; null: signed out.
-  const [email, setEmail] = useState<string | null | undefined>(undefined);
+  const auth = useSignedInUser();
   const [signingOut, setSigningOut] = useState(false);
-  const supabase = browserSupabase();
 
-  useEffect(() => {
-    if (supabase === null) return;
-    let live = true;
-    supabase.auth.getUser().then(({ data }) => {
-      if (live) setEmail(data.user?.email ?? null);
-    });
-    // Sign-in in another tab, sign-out here, and token refreshes all land here.
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setEmail(session?.user.email ?? null);
-    });
-    return () => {
-      live = false;
-      data.subscription.unsubscribe();
-    };
-  }, [supabase]);
+  if (auth.state === "unavailable" || auth.state === "checking") return null;
 
-  if (supabase === null || email === undefined) return null;
-
-  if (email === null) {
+  if (auth.state === "signed-out") {
     return (
       <Link
         href="/sign-in"
@@ -44,9 +26,16 @@ export default function AuthStatus() {
     );
   }
 
+  const email = auth.user.email ?? "Signed in";
   return (
-    <span className="ml-auto flex min-w-0 items-center gap-2 text-sm">
-      <span className="truncate text-ink-secondary" title={email}>
+    <span className="ml-auto flex min-w-0 items-center gap-1 text-sm">
+      <Link
+        href="/paths"
+        className="shrink-0 rounded-md px-2.5 py-1 text-ink-secondary hover:bg-plane hover:text-ink"
+      >
+        Your paths
+      </Link>
+      <span className="truncate px-1 text-ink-secondary" title={email}>
         {email}
       </span>
       <button
@@ -55,8 +44,7 @@ export default function AuthStatus() {
         className="shrink-0 rounded-md px-2.5 py-1 text-ink-secondary hover:bg-plane hover:text-ink disabled:opacity-50"
         onClick={async () => {
           setSigningOut(true);
-          await supabase.auth.signOut();
-          setEmail(null);
+          await auth.supabase.auth.signOut();
           setSigningOut(false);
         }}
       >

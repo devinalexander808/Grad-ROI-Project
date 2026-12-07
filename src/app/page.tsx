@@ -22,6 +22,7 @@ import OccupationPicker, {
   type Load,
 } from "./occupation-picker";
 import ProgramSearch from "./program-search";
+import SavePath from "./save-path";
 
 /**
  * The Start screen: three short steps instead of the calculator's 19 inputs.
@@ -220,6 +221,9 @@ function StartForm() {
               ? "Waiting for BLS pay figures…"
               : "Anything you left blank uses a starting number you can change."}
         </span>
+        {/* Next to the main button, not under it: on its own line below a
+            divider it read as part of the footer and was easy to miss. */}
+        <SavePath />
       </div>
     </div>
   );

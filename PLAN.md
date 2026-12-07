@@ -1,8 +1,28 @@
 # Pathfinder — Build plan
 
-Seven builds, in order. Each has a goal and acceptance checks. Run one with
+The builds, in order (see the plan update below). Each has a goal and acceptance checks. Run one with
 `/build N`; every build follows [CLAUDE.md](CLAUDE.md) and ends with
 `npm test` and `npm run build` passing.
+
+---
+
+## Plan update — 2026-12-01 (after peer and professor feedback)
+
+Feedback: "narrow the programs," plus my own worry about accuracy and
+realism. The plan from here, in order:
+
+1. **Ship Build 6b** (saved paths).
+2. **Build 8 — Business master's only** (below).
+3. **Build 9 — Simpler and faster** (below).
+4. **Rehearse one demo story** start to finish for the final presentation to
+   a small group of peers.
+
+**Cut:** weekly email alerts (Build 6, part c) and the news summary
+(Build 7). Their specs stay below for the record, marked cut.
+
+**Demo-day check:** the free Supabase project pauses after about a week
+without use, which breaks sign-in and saved paths on the live site. Open the
+live site and sign in a day or two before presenting.
 
 ---
 
@@ -136,6 +156,9 @@ outages gracefully, label data as "latest available", and add basic page tests.
 
 ## Build 6 — Accounts, saved paths, and alerts
 
+> **Alerts (part c) cut on 2026-12-01.** Sign-in (6a) and saved paths (6b)
+> are the only parts being built.
+
 **Goal:** Users sign in with Supabase auth, save paths (job, place, and
 program choices), and get a weekly email when data for a saved job changes.
 
@@ -152,7 +175,28 @@ program choices), and get a weekly email when data for a saved job changes.
 
 ---
 
-## Build 7 — News summary (cut if junk)
+## Build 6b — Saved paths
+
+**Goal:** A signed-in user saves a path (job, place, and program choices) and
+sees their saved paths; nobody else can see them.
+
+**Acceptance checks:**
+- A `saved_paths` table exists with row-level security on, owner-only access,
+  and an index on `user_id` (migration in `supabase/migrations/`).
+- A signed-in user can save the current path under a name, see their saved
+  paths, reopen one, and delete one.
+- Signed-out users see a prompt to sign in instead of the save button; the
+  rest of the app works as before.
+- A test shows one user cannot read or change another user's saved paths.
+- The session is kept fresh on the server (Next proxy) so server code can
+  read the signed-in user.
+- No secret key in the browser; `npm test` and `npm run build` pass.
+
+---
+
+## Build 7 — News summary (CUT on 2026-12-01)
+
+> Cut to keep the app simple and fast; not to be built.
 
 **Goal:** A short news summary for the chosen job under fixed headings, using
 NewsAPI with tight queries. If testing shows the results are mostly junk, cut
@@ -165,4 +209,31 @@ the feature.
   feature is removed and NOTES.md records why.
 - A heading with nothing relevant says so instead of showing filler.
 - `NEWSAPI_KEY` lives only in `.env.local` and Vercel.
+- `npm test` and `npm run build` pass.
+
+---
+
+## Build 8 — Business master's only
+
+**Goal:** Program search covers only business master's degrees, MBA,
+MS Business Analytics, MS Finance and MS Accounting, with sensible starting
+numbers for each, so results are narrower and more realistic.
+
+**Acceptance checks (draft; settle before `/build 8`):**
+- Program search offers only those four degree types; other programs no
+  longer appear.
+- Each type has a default tuition and length, each shown with its source
+  and year, or labelled as an assumption the user can change.
+- Typing your own program details still works.
+- `npm test` and `npm run build` pass.
+
+---
+
+## Build 9 — Simpler and faster
+
+**Goal:** Fewer steps and faster pages for the demo story.
+
+**Acceptance checks (draft; settle before `/build 9`):**
+- Anything not used in the demo story is removed or tucked away.
+- Pages feel quick on the live site; slow data calls are cached.
 - `npm test` and `npm run build` pass.

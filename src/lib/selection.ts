@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { SCENARIOS, type Scenario } from "./scenarios";
+import type { PathChoices } from "./paths";
 import type { Confidence, Figure } from "./scorecard";
 
 /**
@@ -152,7 +153,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function isSelection(value: unknown): value is Selection {
+export function isSelection(value: unknown): value is Selection {
   if (!isRecord(value)) return false;
   const v = value;
   const metroFields = [v.metroCode, v.metroName, v.metroMedian];
@@ -228,7 +229,7 @@ function isScorecardChoice(value: unknown): value is ScorecardChoice {
   );
 }
 
-function isStudy(value: unknown): value is Study {
+export function isStudy(value: unknown): value is Study {
   if (!isRecord(value)) return false;
   return (
     (value.studyMode === "full" || value.studyMode === "part") &&
@@ -239,7 +240,7 @@ function isStudy(value: unknown): value is Study {
   );
 }
 
-function isProgram(value: unknown): value is Program {
+export function isProgram(value: unknown): value is Program {
   if (!isRecord(value)) return false;
   return (
     typeof value.name === "string" &&
@@ -372,6 +373,31 @@ export const saveProgram = programStore.save;
 export const readProgram = programStore.get;
 
 export const saveStudy = studyStore.save;
+
+/**
+ * The current job, program and study choices as one saved path (Build 6b), or
+ * null when no job has been chosen yet: a path without a job isn't a path.
+ * The Start screen profile (salary, experience) is personal and stays out.
+ */
+export function currentChoices(): PathChoices | null {
+  const selection = selectionStore.get();
+  if (selection === null) return null;
+  return {
+    version: 1,
+    selection,
+    program: programStore.get(),
+    study: studyStore.get(),
+  };
+}
+
+/** Makes a saved path's choices the current ones, replacing what was there. */
+export function openChoices(choices: PathChoices): void {
+  selectionStore.save(choices.selection);
+  if (choices.program === null) programStore.clear();
+  else programStore.save(choices.program);
+  if (choices.study === null) studyStore.clear();
+  else studyStore.save(choices.study);
+}
 
 /** The saved selection, or null. Null on the server and during hydration. */
 export function useSelection(): Selection | null {

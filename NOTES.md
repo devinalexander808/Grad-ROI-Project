@@ -374,6 +374,46 @@ One entry per commit, oldest first. Built with Claude Code; deployed on Vercel.
   crafted link can't redirect off the site; that is tested with
   `//evil.example` and `https://evil.example`.
 
+## 2026-12-01 — Add saved paths (Build 6b)
+
+- **Built:** PLAN Build 6b. A signed-in user can save the current path (job,
+  place, program and study choices) under a name with "Save this path" on the
+  Start screen, see their paths on `/paths` ("Your paths"), reopen one, and
+  delete one. Signed out, the button offers sign-in instead. Paths live in a
+  Supabase `saved_paths` table with row level security, owner-only access and
+  an index on `user_id` (`supabase/migrations/20261007_saved_paths.sql`, plus
+  `20261007b_saved_paths_hardening.sql`). `src/proxy.ts` keeps the sign-in
+  session fresh on the server. `scripts/verify-path-isolation.ts` checks
+  against the live project that one user can't see or change another's
+  paths; all 14 checks passed. 85 tests pass.
+- **Prompt intent:** Let people keep the paths they compare, privately, as
+  the second part of accounts, without making an account necessary.
+- **Bugs:**
+  - *Sign-in said "Failed to fetch."* The free Supabase project had paused
+    itself after a week without use. Fixed by resuming it in the dashboard
+    (data kept). Risk for demo day: sign in on the live site a day or two
+    before presenting so it doesn't pause again.
+  - *Email link said "invalid or has expired."* Links stop working after
+    about an hour. Fix: request a new one and click it right away.
+  - *Link signed me in on the live site, not localhost.* Supabase's allowed
+    redirect list had `http://localhost:3000/auth/callback` exactly, but the
+    app asks for `.../auth/callback?next=/`, so Supabase fell back to the
+    Site URL (Vercel). Fixed by adding `http://localhost:3000/**` to the
+    redirect URLs (the 2026-10-07 entry had called for the `**`).
+  - The verify script found the first table draft accepted blank names and
+    never updated `updated_at`; fixed by the hardening migration.
+- **Browser test (2026-12-06): passed.** Signed in on localhost with a fresh
+  link opened in the browser that requested it; saved "TEST 6b - Financial
+  analyst CA", saw it on Your paths (with "Median pay when saved"), opened it
+  (Start screen restored Financial analyst, California), deleted it with the
+  in-page "Delete for good" step, and Your paths showed "No saved paths yet"
+  after a reload. Supabase's free email sender allows only 2 sign-in emails
+  an hour, so repeated tries hit "too many emails"; on demo day, sign in
+  beforehand rather than live.
+- **Plan change:** after peer and professor feedback, cut weekly alerts (6c)
+  and news (Build 7); next are Build 8 (business master's only) and Build 9
+  (simpler and faster), then demo rehearsal. See PLAN.md.
+
 ## How I work with Claude Code
 
 1. **One bounded task at a time.** Each prompt names the files, the exact
