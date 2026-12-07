@@ -10,6 +10,11 @@ import {
 import CumulativeChart from "../cumulative-chart";
 import NextMoves, { midSentence } from "../next-moves";
 import ProgramSearch, { ConfidenceBadge } from "../program-search";
+import {
+  checkedProgram,
+  startingNumbers,
+  withStartingNumbers,
+} from "@/lib/program-defaults";
 import type { Confidence } from "@/lib/scorecard";
 import type { ModelInputs } from "@/lib/model";
 import {
@@ -283,8 +288,20 @@ export default function CalculatorPage() {
     // BLS median (ladder level 4), and its typical debt the default B.
     if (scorecard !== undefined) {
       if (pickedHere !== null) {
-        p.program = `${scorecard.title}, ${scorecard.credentialTitle}`;
+        // Build 9: a program picked here gets the same starting numbers as on
+        // the Start screen (checked Cal Poly tuition and length, else a
+        // typical length). Fields the user edited still win (see `touched`).
+        const start = startingNumbers(
+          scorecard.schoolId,
+          scorecard.code,
+          scorecard.schoolName,
+        );
+        p.program =
+          checkedProgram(scorecard.schoolId, scorecard.code)?.name ??
+          `${scorecard.title}, ${scorecard.credentialTitle}`;
         p.school = scorecard.schoolName;
+        if (start.tuition !== null) p.T = String(start.tuition);
+        if (start.years !== null) p.L = String(start.years);
       }
       if (scorecardS1 !== null) p.S1 = scorecardS1;
       if (scorecardB !== null) p.B = scorecardB;
@@ -377,8 +394,16 @@ export default function CalculatorPage() {
     from === "start" && program?.tuition != null
       ? String(program.tuition)
       : null;
+  const checkedTuition =
+    scorecard?.tuition.value != null ? String(scorecard.tuition.value) : null;
   provenance.T =
-    touched.T || (startTuition !== null && fields.T === startTuition)
+    checkedTuition !== null && fields.T === checkedTuition && scorecard
+      ? {
+          // Build 9: hand-checked tuition (Cal Poly) keeps its own label.
+          confidence: scorecard.tuition.confidence,
+          text: scorecard.tuition.note,
+        }
+      : touched.T || (startTuition !== null && fields.T === startTuition)
       ? YOUR_INPUT
       : scorecard
         ? {
@@ -395,18 +420,25 @@ export default function CalculatorPage() {
       : STARTING_NUMBER;
 
   // A pick here is saved to the program store too, so the Start screen shows
-  // the same choice. Tuition and length are kept as they were; the name is
-  // filled only when there isn't one, as on the Start screen.
+  // the same choice, with the same starting numbers the Start screen would
+  // fill (Build 9). Anything typed there is kept.
   const chooseScorecard = (choice: ScorecardChoice | undefined) => {
     setPickedHere({ choice });
-    const name = program?.name ?? "";
+    const current = {
+      name: program?.name ?? "",
+      tuition: program?.tuition == null ? "" : String(program.tuition),
+      years: program?.years == null ? "" : String(program.years),
+    };
+    const next =
+      choice === undefined
+        ? current
+        : withStartingNumbers(current, program?.scorecard, choice);
+    const tuition = next.tuition === "" ? null : Number(next.tuition);
+    const years = next.years === "" ? null : Number(next.years);
     saveProgram({
-      name:
-        choice !== undefined && name.trim() === ""
-          ? `${choice.title}, ${choice.schoolName}`
-          : name,
-      tuition: program?.tuition ?? null,
-      years: program?.years ?? null,
+      name: next.name,
+      tuition: tuition !== null && Number.isFinite(tuition) ? tuition : null,
+      years: years !== null && Number.isFinite(years) ? years : null,
       ...(choice === undefined ? {} : { scorecard: choice }),
     });
   };
@@ -1257,8 +1289,9 @@ function ThreeNumbers({
             earns{" "}
             <strong className="font-semibold text-ink">
               {formatDollars(wage.median)}
-            </strong>
-            .{" "}
+            </strong>{" "}
+            across all experience levels, so that is where the job can lead,
+            not a typical start.{" "}
           </>
         ) : (
           <>Choose a job on the Start screen to compare with typical pay. </>
@@ -1421,3 +1454,4 @@ function Select({
     </label>
   );
 }
+

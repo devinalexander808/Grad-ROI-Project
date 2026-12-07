@@ -441,6 +441,31 @@ One entry per commit, oldest first. Built with Claude Code; deployed on Vercel.
 - **Not yet:** the Calculator page's own program picker doesn't fill in Cal
   Poly tuition (the Start screen does); search isn't widened to California.
 
+## 2026-12-06 — Demo-safe: drop old picks, Calculator uses Cal Poly tuition (Build 9)
+
+- **Built:** PLAN Build 9 (last build). A program remembered in the browser
+  from a school outside the scope (e.g. a Cal Poly Pomona pick from before
+  Build 8) is dropped when it's read back (`keepInScope` in `selection.ts`),
+  so the Start screen, the Calculator and opened saved paths all respect the
+  scope; typed tuition and length stay. Picking a Cal Poly program on the
+  Calculator page now fills its checked tuition, length and name, as the Start
+  screen does, and a checked tuition keeps its Cal Poly label instead of
+  "Your input". The results line comparing graduates' first-year pay with BLS
+  pay now says the BLS figure is "across all experience levels, so that is
+  where the job can lead, not a typical start." Speed check on the live site:
+  Start screen and Calculator load in under 0.7 s; the BLS pay lookup takes
+  about 1.4 s; nothing needed changing. Model unchanged. 108 tests (3 new).
+- **Prompt intent:** Make sure nothing on the demo path can show a wrong or
+  confusing number before presenting to peers.
+- **Bugs:** None new. A read-only check found the starting salary after the
+  program comes from Scorecard first-year pay for the program's graduates
+  (realistic for the Cal Poly programs), falling back to the BLS
+  all-experience median only when Scorecard has nothing; that fallback is
+  labelled and kept. A first draft added a second pay-comparison box that
+  repeated the results line; removed in favour of the one-line clarification.
+- **Not doing:** BLS 25th-percentile pay as the fallback (needs new BLS series
+  and cache; the Cal Poly demo path never uses the fallback).
+
 ## How I work with Claude Code
 
 1. **One bounded task at a time.** Each prompt names the files, the exact

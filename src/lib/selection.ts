@@ -1,5 +1,6 @@
 "use client";
 
+import { schoolIdInScope } from "./program-scope";
 import { useSyncExternalStore } from "react";
 import { SCENARIOS, type Scenario } from "./scenarios";
 import type { PathChoices } from "./paths";
@@ -265,6 +266,8 @@ interface Store<T> {
 function createStore<T>(
   key: string,
   isValid: (value: unknown) => value is T,
+  /** Optional clean-up applied to every valid value read back. */
+  normalize: (value: T) => T = (value) => value,
 ): Store<T> {
   /** `storage` only fires in other tabs; this tells the current one. */
   const changeEvent = `${key}:change`;
@@ -282,7 +285,7 @@ function createStore<T>(
     if (raw === null) return null;
     try {
       const value: unknown = JSON.parse(raw);
-      return isValid(value) ? value : null;
+      return isValid(value) ? normalize(value) : null;
     } catch {
       return null;
     }
@@ -358,7 +361,23 @@ export function useHydrated(): boolean {
 
 const selectionStore = createStore("pathfinder.selection", isSelection);
 const profileStore = createStore("pathfinder.profile", isProfile);
-const programStore = createStore("pathfinder.program", isProgram);
+/**
+ * Drops a remembered Scorecard program from a school outside the current
+ * scope (PLAN Build 9), e.g. a Cal Poly Pomona pick saved before Build 8. Typed
+ * tuition and length stay; the name goes too if it was only the automatic one.
+ */
+export function keepInScope(program: Program): Program {
+  const choice = program.scorecard;
+  if (choice === undefined || schoolIdInScope(choice.schoolId)) return program;
+  const autoName = `${choice.title}, ${choice.schoolName}`;
+  return {
+    name: program.name === autoName ? "" : program.name,
+    tuition: program.tuition,
+    years: program.years,
+  };
+}
+
+const programStore = createStore("pathfinder.program", isProgram, keepInScope);
 const studyStore = createStore("pathfinder.study", isStudy);
 
 export const saveSelection = selectionStore.save;

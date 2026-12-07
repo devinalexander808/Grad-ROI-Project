@@ -257,11 +257,30 @@ narrower and more realistic. Decided 2026-12-06.
 
 ---
 
-## Build 9 — Simpler and faster
+## Build 9 — Simpler, faster, and demo-safe (last build)
 
-**Goal:** Fewer steps and faster pages for the demo story.
+**Goal:** Nothing on the demo path can show a wrong or confusing number, and
+the pages stay quick. Decided 2026-12-06 after a read-only check of how the
+calculator picks the salary after the program (Scorecard first-year pay for
+the program's graduates, else the BLS median for the job, else $85,000).
 
-**Acceptance checks (draft; settle before `/build 9`):**
-- Anything not used in the demo story is removed or tucked away.
-- Pages feel quick on the live site; slow data calls are cached.
-- `npm test` and `npm run build` pass.
+**Acceptance checks:**
+- **Old picks respect the scope.** A program remembered from before Build 8
+  (e.g. Cal Poly Pomona) is dropped on load on the Start screen and the
+  Calculator, and when opening a saved path; typed tuition and length stay.
+- **Calculator fills Cal Poly numbers too.** Picking a Cal Poly program on the
+  Calculator page fills its checked tuition and length, as the Start screen
+  does, without overwriting typed numbers.
+- **Program pay vs job pay, side by side.** When both exist, the Calculator
+  says in one plain sentence what this program's graduates earned in their
+  first year (Scorecard) and what everyone in the chosen job earns (BLS
+  median, all experience levels), so changing the job and seeing the starting
+  salary stay put makes sense.
+- **Speed check.** Time the Start screen and Calculator on the live site;
+  anything slower than about 3 seconds gets looked at.
+- The model (`src/lib/model.ts`) is not changed. `npm test` and
+  `npm run build` pass.
+
+**Not doing:** BLS 25th-percentile pay as the fallback starting salary. It
+needs new BLS series, cache and tests, and the Cal Poly demo path never uses
+the BLS fallback. Talking point instead.

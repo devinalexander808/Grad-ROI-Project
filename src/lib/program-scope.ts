@@ -75,6 +75,15 @@ export function schoolInScope(
     : school.state === scope.state;
 }
 
+/**
+ * Whether a school id is inside the scope, when only the id is known (a
+ * program remembered in the browser). A state scope can't be checked from an
+ * id alone, so it lets the id through; Scorecard still filters live searches.
+ */
+export function schoolIdInScope(id: number, scope: SchoolScope = SCHOOL_SCOPE): boolean {
+  return scope.kind === "ids" ? scope.ids.includes(id) : true;
+}
+
 /** Whether a program counts as a business master's at this school. */
 export function programInScope(
   program: { code?: string; credential?: { level?: number | null } },
