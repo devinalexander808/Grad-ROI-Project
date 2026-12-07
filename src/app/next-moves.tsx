@@ -14,9 +14,13 @@ const RIGHT_AT_TOLERANCE = 500;
 export default function NextMoves({
   breakevenS1,
   selection,
+  horizon,
 }: {
+  /** The starting salary at which the program exactly pays off (model's S1*). */
   breakevenS1: number;
   selection: Selection;
+  /** Years the answer looks ahead. */
+  horizon: number;
 }) {
   // Metro median when the user picked a metro, else the state median.
   const { median, place: area, level } = selectedWage(selection);
@@ -25,26 +29,27 @@ export default function NextMoves({
 
   const comparison =
     Math.abs(gap) <= RIGHT_AT_TOLERANCE
-      ? "right at the breakeven line"
-      : `${formatDollars(Math.abs(gap))} ${gap > 0 ? "above" : "below"} the breakeven line`;
+      ? "about the same"
+      : `${formatDollars(Math.abs(gap))} ${gap > 0 ? "more" : "less"}`;
 
   return (
     <section className="rounded-xl border border-hairline bg-surface p-5">
       <h2 className="text-sm font-semibold text-ink">Next moves</h2>
       <div className="mt-2 space-y-2 text-sm leading-relaxed text-ink-secondary">
         <p>
-          This program breaks even if you start at{" "}
+          To pay for itself within {horizon} years, this program needs you to
+          start at about{" "}
           <strong className="font-semibold text-ink">
             {formatDollars(breakevenS1)}
-          </strong>
-          .
+          </strong>{" "}
+          a year.
         </p>
         <p>
-          The BLS median for {place} is{" "}
+          Typical pay for {/^[aeiou]/i.test(place) ? "an" : "a"} {place} is{" "}
           <strong className="font-semibold text-ink">
             {formatDollars(median)}
           </strong>{" "}
-          — that is {comparison}.
+          ({comparison}), counting all experience levels.
         </p>
         <p>
           {gap >= 0 ? (
@@ -71,7 +76,7 @@ export default function NextMoves({
       <p className="mt-3 text-xs text-muted">
         Wage: BLS OEWS, {latestAvailable(selection.year)},{" "}
         {level === "metro area" ? `metro area median (${area})` : "state median"}.
-        Breakeven: your inputs above.
+        Needed starting pay: worked out from your numbers above.
       </p>
     </section>
   );

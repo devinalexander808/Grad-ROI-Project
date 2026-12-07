@@ -284,3 +284,24 @@ the program's graduates, else the BLS median for the job, else $85,000).
 **Not doing:** BLS 25th-percentile pay as the fallback starting salary. It
 needs new BLS series, cache and tests, and the Cal Poly demo path never uses
 the BLS fallback. Talking point instead.
+
+---
+
+## Build 10 — Simpler Calculator (added 2026-12-06)
+
+**Goal:** The Calculator answers one question, "when does this pay for
+itself?", in plain words, without finance jargon.
+
+**Acceptance checks:**
+- No scenario toggle (pessimistic / base / optimistic) or shaded range; the
+  answer uses the numbers as entered.
+- Results show one "Pays for itself" card (payback year, or "Not within N
+  years"), the program-pay vs job-pay line, and Next moves. No NPV card, no
+  breakeven card, no chart. Next moves keeps the needed starting pay, in plain
+  words ("needs you to start at about $X").
+- "Adjust assumptions" holds only: scholarships, grants and FAFSA aid; loans;
+  how you'll study (full/part-time, tuition reimbursement). The remaining
+  assumptions (tax rate, job search, raise rates, horizon) keep their defaults
+  and are listed in one plain sentence.
+- The year-by-year table and model limits stay available, folded away.
+- The model is not changed. `npm test` and `npm run build` pass.

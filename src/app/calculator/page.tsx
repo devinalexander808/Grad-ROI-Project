@@ -7,7 +7,6 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import CumulativeChart from "../cumulative-chart";
 import NextMoves, { midSentence } from "../next-moves";
 import ProgramSearch, { ConfidenceBadge } from "../program-search";
 import {
@@ -16,13 +15,9 @@ import {
   withStartingNumbers,
 } from "@/lib/program-defaults";
 import type { Confidence } from "@/lib/scorecard";
-import type { ModelInputs } from "@/lib/model";
+import { runModel, type ModelInputs } from "@/lib/model";
 import {
-  PESSIMISTIC_GAP_MONTHS,
-  SCENARIOS,
   applyStudyOptions,
-  cumulativeBand,
-  runScenarios,
   type Scenario,
   type StudyOptions,
 } from "@/lib/scenarios";
@@ -118,12 +113,6 @@ const DEFAULTS: Fields = {
 /** Part-time programs usually take about twice as long. */
 const PART_TIME_STRETCH = 2;
 
-const CREDENTIALS = [
-  "Master’s",
-  "Doctorate",
-  "Graduate certificate",
-  "Other",
-] as const;
 
 function num(value: string): number {
   const parsed = Number(value);
@@ -450,10 +439,9 @@ export default function CalculatorPage() {
     });
   };
 
-  // A scenario picked here wins; else the saved one. Local state as well as
-  // the store, so the toggle still works where storage is blocked.
-  const [scenarioHere, setScenarioHere] = useState<Scenario | null>(null);
-  const scenario = scenarioHere ?? savedStudy?.scenario ?? "base";
+  // Build 10: scenarios were removed from the page to keep it simple; the
+  // answer is always for the numbers as entered ("base").
+  const scenario: Scenario = "base";
 
   /**
    * The study store as it should be after a change. Part-time length and pay
@@ -479,35 +467,22 @@ export default function CalculatorPage() {
     set(key)(value);
     saveStudy(studyToSave({ ...fields, [key]: value }, scenario, key));
   };
-  const setScenario = (next: Scenario) => {
-    setScenarioHere(next);
-    saveStudy(studyToSave(fields, next));
-  };
   const partTime = fields.studyMode === "part";
-  // Full-time inputs, then part-time study and reimbursement, then the three
-  // scenarios on top.
+  // Full-time inputs, then part-time study and reimbursement.
   const adjusted = useMemo(
     () => applyStudyOptions(toModelInputs(fields), toStudyOptions(fields)),
     [fields],
   );
   const entered = adjusted.inputs;
   const issues = useMemo(() => problems(entered, partTime), [entered, partTime]);
-  const scenarios = useMemo(
-    () => (issues.length === 0 ? runScenarios(entered) : null),
+  const result = useMemo(
+    () => (issues.length === 0 ? runModel(entered) : null),
     [entered, issues],
   );
-  const band = useMemo(
-    () => (scenarios === null ? undefined : cumulativeBand(scenarios)),
-    [scenarios],
-  );
-  const result = scenarios?.[scenario].result ?? null;
-  const inputs = scenarios?.[scenario].inputs ?? entered;
+  const inputs = entered;
 
   const horizon = inputs.H;
   const breakeven = result?.breakevenS1 ?? null;
-  const breakevenGap = breakeven === null ? null : inputs.S1 - breakeven;
-  const salaryWord =
-    scenario === "base" ? "the salary you entered" : "this scenario’s salary";
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
@@ -660,10 +635,61 @@ export default function CalculatorPage() {
             />
           </Section>
 
-          <Section
-            title="How you’ll study and pay"
-            note="Part-time keeps a paycheck but takes longer. Employer help cuts what you pay."
-          >
+          <details className="group rounded-xl border border-hairline bg-surface">
+            <summary className="cursor-pointer list-none p-5 text-sm font-semibold text-ink">
+              <span className="mr-1.5 inline-block text-muted transition-transform group-open:rotate-90">
+                ›
+              </span>
+              Adjust assumptions
+              <span className="mt-1 block text-xs font-normal text-muted">
+                Aid, loans, and how you’ll study. Each starts at a typical
+                value you can change.
+              </span>
+            </summary>
+            <div className="flex flex-col gap-6 border-t border-hairline p-5">
+              <Group title="Aid you don’t pay back">
+                <Field
+                  label="Scholarships, grants and FAFSA aid"
+                  hint="Total across the program, counting only money you never repay. FAFSA loans go under Loans instead."
+                  prefix="$"
+                  value={fields.Sch}
+                  onChange={set("Sch")}
+                  step={1000}
+                />
+              </Group>
+
+              <Group
+                title="Loans"
+                note="Payments start the day the program ends."
+              >
+                <Field
+                  label="Amount borrowed"
+                  hint="Usually tuition minus scholarships, unless savings cover part."
+                  prefix="$"
+                  value={fields.B}
+                  onChange={set("B")}
+                  step={1000}
+                  source={provenance.B}
+                />
+                <Field
+                  label="Interest rate"
+                  hint="Per year, on the borrowed balance."
+                  suffix="%"
+                  value={fields.r}
+                  onChange={set("r")}
+                  step={0.5}
+                />
+                <Field
+                  label="Term"
+                  hint="Years to repay; the standard federal term is 10."
+                  suffix="years"
+                  value={fields.N}
+                  onChange={set("N")}
+                  step={1}
+                />
+              </Group>
+
+              <Group title="How you’ll study">
             <div className="sm:col-span-2">
               <span className="block text-sm font-medium text-ink">Study</span>
               <Toggle
@@ -709,149 +735,16 @@ export default function CalculatorPage() {
               onChange={setStudy("R")}
               step={250}
             />
-          </Section>
-
-          <details className="group rounded-xl border border-hairline bg-surface">
-            <summary className="cursor-pointer list-none p-5 text-sm font-semibold text-ink">
-              <span className="mr-1.5 inline-block text-muted transition-transform group-open:rotate-90">
-                ›
-              </span>
-              Adjust assumptions
-              <span className="mt-1 block text-xs font-normal text-muted">
-                Raises, taxes, loans and the rest. Each starts at a typical
-                value you can change.
-              </span>
-            </summary>
-            <div className="flex flex-col gap-6 border-t border-hairline p-5">
-              <Group title="About you">
-                <Field
-                  label="Raise rate if you keep working"
-                  hint="Average annual raise, compounded once a year."
-                  suffix="%"
-                  value={fields.g_work}
-                  onChange={set("g_work")}
-                  step={0.5}
-                />
-                <Field
-                  label="Effective tax rate"
-                  hint="One flat rate on all income, to keep the model explainable."
-                  suffix="%"
-                  value={fields.t}
-                  onChange={set("t")}
-                  step={1}
-                />
-                <Field
-                  label="Discount rate"
-                  hint="How much less a dollar next year is worth to you than one today."
-                  suffix="%"
-                  value={fields.d}
-                  onChange={set("d")}
-                  step={0.5}
-                />
-                <Field
-                  label="Horizon"
-                  hint="How many years ahead to compare, from 5 to 20."
-                  suffix="years"
-                  value={fields.H}
-                  onChange={set("H")}
-                  min={5}
-                  max={20}
-                  step={1}
-                />
               </Group>
 
-              <Group title="About the program">
-                <Field
-                  label="School"
-                  hint="For your own reference; it does not change the math."
-                  type="text"
-                  placeholder="Cal Poly San Luis Obispo"
-                  value={fields.school}
-                  onChange={set("school")}
-                />
-                <Select
-                  label="Credential level"
-                  hint="What you walk away with."
-                  value={fields.credential}
-                  onChange={set("credential")}
-                  options={CREDENTIALS}
-                />
-                <Field
-                  label="Scholarships and grants"
-                  hint="Total across the program, and money you never pay back."
-                  prefix="$"
-                  value={fields.Sch}
-                  onChange={set("Sch")}
-                  step={1000}
-                />
-                <Field
-                  label="Part-time earnings while enrolled"
-                  hint={
-                    partTime
-                      ? "Not used while Part-time is on; set Pay you keep while studying instead."
-                      : "Pre-tax, per year, if you plan to keep working."
-                  }
-                  prefix="$"
-                  value={fields.PT}
-                  onChange={set("PT")}
-                  step={1000}
-                />
-                <Field
-                  label="Extra living cost while enrolled"
-                  hint="Per year, and only what the program adds, such as moving."
-                  prefix="$"
-                  value={fields.Living}
-                  onChange={set("Living")}
-                  step={1000}
-                />
-                <Field
-                  label="Job search after the program"
-                  hint="Months between finishing and the first paycheck."
-                  suffix="months"
-                  value={fields.gap}
-                  onChange={set("gap")}
-                  step={1}
-                />
-                <Field
-                  label="Raise rate after the program"
-                  hint="Often a point above your current raise rate."
-                  suffix="%"
-                  value={fields.g_grad}
-                  onChange={set("g_grad")}
-                  step={0.5}
-                />
-              </Group>
-
-              <Group
-                title="Loans"
-                note="Payments start the day the program ends; no grace period in v1."
-              >
-                <Field
-                  label="Amount borrowed"
-                  hint="Usually tuition minus scholarships, unless savings cover part."
-                  prefix="$"
-                  value={fields.B}
-                  onChange={set("B")}
-                  step={1000}
-                  source={provenance.B}
-                />
-                <Field
-                  label="Interest rate"
-                  hint="Per year, on the borrowed balance."
-                  suffix="%"
-                  value={fields.r}
-                  onChange={set("r")}
-                  step={0.5}
-                />
-                <Field
-                  label="Term"
-                  hint="Years to repay; the standard federal term is 10."
-                  suffix="years"
-                  value={fields.N}
-                  onChange={set("N")}
-                  step={1}
-                />
-              </Group>
+              <p className="text-xs text-muted">
+                Also assumed, at typical values: a {formatPercent(num(fields.t))}{" "}
+                tax rate on all income, a {fields.gap}-month job search after
+                the program, and raises of {formatPercent(num(fields.g_work))} a
+                year if you stay in your job versus{" "}
+                {formatPercent(num(fields.g_grad))} after the program, over{" "}
+                {fields.H} years.
+              </p>
             </div>
           </details>
         </form>
@@ -874,157 +767,35 @@ export default function CalculatorPage() {
           ) : (
             <>
               <Card>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-sm font-semibold text-ink">Scenario</h2>
-                  <Toggle
-                    label="Scenario"
-                    value={scenario}
-                    onChange={(next) => setScenario(next as Scenario)}
-                    options={SCENARIOS.map((s) => ({
-                      value: s,
-                      label: SCENARIO_LABEL[s],
-                    }))}
-                  />
-                </div>
-                <p className="mt-2 text-xs text-ink-secondary">
-                  {scenarioAssumptions(scenario, entered)}
+                <p className="text-xs font-medium text-muted">
+                  Pays for itself
                 </p>
-              </Card>
-
-              <Card>
-                <p className="text-lg leading-relaxed text-ink">
-                  {breakeven === null ? (
-                    <>
-                      No working years fall inside a {horizon}-year horizon, so
-                      there is no breakeven salary to compute. Try a longer
-                      horizon or a shorter program.
-                    </>
-                  ) : (
-                    <>
-                      This program pays off within {horizon} years if you earn at
-                      least{" "}
-                      <strong className="font-semibold text-accent">
-                        {formatDollars(breakeven)}
-                      </strong>{" "}
-                      to start.{" "}
-                      {scenario === "base"
-                        ? `You entered ${formatDollars(inputs.S1)}.`
-                        : `This scenario assumes ${formatDollars(inputs.S1)}.`}
-                    </>
-                  )}
+                <p className="mt-1 text-3xl font-semibold tracking-tight text-ink">
+                  {result.paybackYear === null
+                    ? `Not within ${horizon} years`
+                    : `Year ${result.paybackYear}`}
                 </p>
-                <ThreeNumbers
-                  scorecard={scorecard}
-                  selection={selection}
-                  breakeven={breakeven}
-                />
+                <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
+                  {result.paybackYear === null
+                    ? `With these numbers, the money you’d have from the program never catches up with staying in your job within ${horizon} years.`
+                    : `Counting from today, including time in school: by year ${result.paybackYear}, the program has made you more money in total than staying in your job, and it stays ahead.`}
+                </p>
+                <ThreeNumbers scorecard={scorecard} selection={selection} />
               </Card>
-
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Stat
-                  label="Payback year"
-                  value={
-                    result.paybackYear === null
-                      ? "None"
-                      : `Year ${result.paybackYear}`
-                  }
-                  note={
-                    result.paybackYear === null
-                      ? `Cumulative cash never catches up within ${horizon} years.`
-                      : "First year the program pulls ahead in cumulative cash and stays ahead."
-                  }
-                />
-                <Stat
-                  label={`NPV over ${horizon} years`}
-                  value={formatSignedDollars(result.npv)}
-                  note={`Today’s dollars at a ${formatPercent(
-                    num(fields.d),
-                  )} discount rate.`}
-                />
-                <Stat
-                  label="Breakeven starting salary"
-                  value={breakeven === null ? "—" : formatDollars(breakeven)}
-                  note={
-                    breakevenGap === null
-                      ? "Needs at least one working year in the horizon."
-                      : breakevenGap >= 0
-                        ? `${formatDollars(
-                            breakevenGap,
-                          )} below ${salaryWord}.`
-                        : `${formatDollars(
-                            -breakevenGap,
-                          )} above ${salaryWord}.`
-                  }
-                />
-              </div>
 
               {selection && breakeven !== null && (
-                <NextMoves breakevenS1={breakeven} selection={selection} />
+                <NextMoves
+                  breakevenS1={breakeven}
+                  selection={selection}
+                  horizon={horizon}
+                />
               )}
 
               <Card>
-                <h2 className="text-sm font-semibold text-ink">
-                  Cumulative cash difference
-                </h2>
-                <p className="mt-1 text-xs text-ink-secondary">
-                  Program minus keeping your job, after tax, added up year by
-                  year. Above the zero line, the program is ahead. The line is
-                  the {SCENARIO_LABEL[scenario].toLowerCase()} scenario; the
-                  shaded band runs from pessimistic to optimistic.
-                </p>
-                <div className="mt-4">
-                  <CumulativeChart
-                    years={result.years}
-                    paybackYear={result.paybackYear}
-                    band={band}
-                  />
-                </div>
-
-                <details className="mt-4 border-t border-hairline pt-3">
-                  <summary className="cursor-pointer text-xs font-medium text-ink-secondary">
-                    Year-by-year table
-                  </summary>
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full text-right text-xs tabular-nums">
-                      <thead className="text-muted">
-                        <tr>
-                          <th className="py-1 pr-3 text-left font-medium">
-                            Year
-                          </th>
-                          <th className="py-1 pr-3 font-medium">Keep working</th>
-                          <th className="py-1 pr-3 font-medium">Program</th>
-                          <th className="py-1 pr-3 font-medium">Difference</th>
-                          <th className="py-1 font-medium">Cumulative</th>
-                        </tr>
-                      </thead>
-                      <tbody className="text-ink-secondary">
-                        {result.years.map((y) => (
-                          <tr key={y.k} className="border-t border-hairline">
-                            <td className="py-1 pr-3 text-left">{y.k}</td>
-                            <td className="py-1 pr-3">
-                              {formatDollars(y.cfA)}
-                            </td>
-                            <td className="py-1 pr-3">
-                              {formatDollars(y.cfB)}
-                            </td>
-                            <td className="py-1 pr-3">
-                              {formatSignedDollars(y.diff)}
-                            </td>
-                            <td className="py-1">
-                              {formatSignedDollars(y.cumDiff)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </details>
-              </Card>
-
-              <Card>
-                <h2 className="text-sm font-semibold text-ink">
-                  What this assumes
-                </h2>
+                <details>
+                <summary className="cursor-pointer text-sm font-semibold text-ink">
+                  How we worked this out
+                </summary>
                 <ul className="mt-2 space-y-1 text-xs text-ink-secondary">
                   <li>
                     Loan payments of{" "}
@@ -1072,12 +843,55 @@ export default function CalculatorPage() {
                     from today, and raises compound once a year.
                   </li>
                 </ul>
+                <details className="mt-3 border-t border-hairline pt-3">
+                  <summary className="cursor-pointer text-xs font-medium text-ink-secondary">
+                    Year-by-year table
+                  </summary>
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full text-right text-xs tabular-nums">
+                      <thead className="text-muted">
+                        <tr>
+                          <th className="py-1 pr-3 text-left font-medium">
+                            Year
+                          </th>
+                          <th className="py-1 pr-3 font-medium">Keep working</th>
+                          <th className="py-1 pr-3 font-medium">Program</th>
+                          <th className="py-1 pr-3 font-medium">Difference</th>
+                          <th className="py-1 font-medium">Cumulative</th>
+                        </tr>
+                      </thead>
+                      <tbody className="text-ink-secondary">
+                        {result.years.map((y) => (
+                          <tr key={y.k} className="border-t border-hairline">
+                            <td className="py-1 pr-3 text-left">{y.k}</td>
+                            <td className="py-1 pr-3">
+                              {formatDollars(y.cfA)}
+                            </td>
+                            <td className="py-1 pr-3">
+                              {formatDollars(y.cfB)}
+                            </td>
+                            <td className="py-1 pr-3">
+                              {formatSignedDollars(y.diff)}
+                            </td>
+                            <td className="py-1">
+                              {formatSignedDollars(y.cumDiff)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+                </details>
               </Card>
             </>
           )}
 
           <Card>
-            <h2 className="text-sm font-semibold text-ink">Model limits</h2>
+            <details>
+            <summary className="cursor-pointer text-sm font-semibold text-ink">
+              What this doesn’t account for
+            </summary>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-ink-secondary">
               <li>
                 One flat tax rate ({formatPercent(num(fields.t))}) on all
@@ -1092,6 +906,7 @@ export default function CalculatorPage() {
                 interest, status or the work itself.
               </li>
             </ul>
+            </details>
           </Card>
         </div>
       </div>
@@ -1099,52 +914,9 @@ export default function CalculatorPage() {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Scenarios                                                                   */
-/* -------------------------------------------------------------------------- */
-
-const SCENARIO_LABEL: Record<Scenario, string> = {
-  pessimistic: "Pessimistic",
-  base: "Base",
-  optimistic: "Optimistic",
-};
-
 /** "2", "0.83", "2.25": years without trailing zeros. */
 function formatYears(years: number): string {
   return years.toFixed(2).replace(/\.?0+$/, "");
-}
-
-function search(gapMonths: number): string {
-  return gapMonths === 0
-    ? "no job search"
-    : `a ${formatYears(gapMonths)}-month job search`;
-}
-
-/**
- * The selected scenario in one plain sentence (SPEC A2), with the figures it
- * actually uses, worked out from what was entered.
- */
-function scenarioAssumptions(scenario: Scenario, entered: ModelInputs): string {
-  const raise = (rate: number) => formatPercent(rate * 100);
-  if (scenario === "base") {
-    return `Your numbers as entered: ${formatDollars(entered.S1)} to start, ${search(
-      entered.gap,
-    )}, and ${raise(entered.g_grad)} raises after the program.`;
-  }
-  const s1 = (factor: number) =>
-    entered.S0 + (entered.S1 - entered.S0) * factor;
-  if (scenario === "pessimistic") {
-    const gap = Math.max(entered.gap, PESSIMISTIC_GAP_MONTHS);
-    const g = Math.min(entered.g_grad, entered.g_work);
-    return `Things go worse: the raise over your current pay is half what you entered (${formatDollars(
-      Math.min(s1(0.5), s1(1.25)),
-    )} to start), ${search(gap)}, and raises after the program no better than your current ${raise(
-      g,
-    )}.`;
-  }
-  return `Things go better: the raise over your current pay is a quarter bigger (${formatDollars(
-    Math.max(s1(0.5), s1(1.25)),
-  )} to start), no job search, and ${raise(entered.g_grad)} raises after the program.`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1254,11 +1026,9 @@ function UseButton({
 function ThreeNumbers({
   scorecard,
   selection,
-  breakeven,
 }: {
   scorecard: ScorecardChoice | undefined;
   selection: Selection | null;
-  breakeven: number | null;
 }) {
   const wage = selection === null ? null : selectedWage(selection);
   const grads = scorecard?.firstYearEarnings;
@@ -1271,7 +1041,6 @@ function ThreeNumbers({
     selection &&
       wage &&
       `Typical pay: BLS OEWS ${wage.level} median, ${latestAvailable(selection.year)}`,
-    breakeven !== null && "Breakeven: your inputs",
   ].filter(Boolean);
 
   return (
@@ -1303,15 +1072,6 @@ function ThreeNumbers({
         ) : (
           <>Choose a job on the Start screen to compare with typical pay. </>
         )}
-        {breakeven !== null && (
-          <>
-            You break even if you start at{" "}
-            <strong className="font-semibold text-ink">
-              {formatDollars(breakeven)}
-            </strong>{" "}
-            or more.
-          </>
-        )}
       </p>
       {sources.length > 0 && (
         <p className="mt-1 text-xs text-muted">{sources.join(" · ")}.</p>
@@ -1339,23 +1099,6 @@ function Group({
   );
 }
 
-function Stat({
-  label,
-  value,
-  note,
-}: {
-  label: string;
-  value: string;
-  note: string;
-}) {
-  return (
-    <div className="rounded-xl border border-hairline bg-surface p-4">
-      <p className="text-xs font-medium text-muted">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-ink">{value}</p>
-      <p className="mt-1 text-xs text-ink-secondary">{note}</p>
-    </div>
-  );
-}
 
 const fieldShell =
   "mt-1 flex items-center rounded-md border border-hairline bg-plane focus-within:border-accent focus-within:ring-1 focus-within:ring-accent";
@@ -1428,37 +1171,4 @@ function Field({
   );
 }
 
-function Select({
-  label,
-  hint,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  hint: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: readonly string[];
-}) {
-  return (
-    <label className="block">
-      <span className="text-sm font-medium text-ink">{label}</span>
-      <span className={fieldShell}>
-        <select
-          className={fieldInput}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        >
-          {options.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      </span>
-      <span className="mt-1 block text-xs text-muted">{hint}</span>
-    </label>
-  );
-}
 

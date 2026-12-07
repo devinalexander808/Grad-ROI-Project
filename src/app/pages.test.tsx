@@ -155,8 +155,11 @@ describe("Calculator", () => {
     render(<CalculatorPage />);
 
     expect(screen.getByRole("heading", { name: "ROI calculator" })).toBeTruthy();
-    expect(screen.getByText(/This program pays off within 10 years/)).toBeTruthy();
-    expect(screen.getByRole("radiogroup", { name: "Scenario" })).toBeTruthy();
+    expect(screen.getByText("Pays for itself")).toBeTruthy();
+    // Build 10: no scenario toggle, NPV or breakeven card.
+    expect(screen.queryByRole("radiogroup", { name: "Scenario" })).toBeNull();
+    expect(screen.queryByText(/NPV/)).toBeNull();
+    expect(screen.queryByText(/Breakeven starting salary/)).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

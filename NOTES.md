@@ -481,6 +481,24 @@ One entry per commit, oldest first. Built with Claude Code; deployed on Vercel.
   Fixed by remembering the last pick there too; checked in the browser
   (MSBA → MBA → MSBA saves $38,733 / 1 year).
 
+## 2026-12-06 — Simpler Calculator: payback answer, plain Next moves (Build 10)
+
+- **Built:** PLAN Build 10. The Calculator's results are now one "Pays for
+  itself" card (e.g. "Year 5", or "Not within 10 years") with the
+  graduates-vs-job pay line, then Next moves. Removed from the page: the
+  pessimistic/base/optimistic toggle and band, the NPV and breakeven cards,
+  and the cumulative-cash chart. Next moves says the needed starting pay in
+  plain words instead of "breakeven line". "Adjust assumptions" now holds
+  only scholarships/grants/FAFSA aid, loans, and how you'll study (moved in
+  from its own section); tax rate, job search, raise rates and horizon keep
+  their defaults and are listed in one sentence. The year-by-year table and
+  model limits are folded under "How we worked this out" and "What this
+  doesn't account for". `model.ts` and `scenarios.ts` unchanged (scenarios
+  just aren't shown). 110 tests.
+- **Prompt intent:** Peers won't know NPV, breakeven or scenarios; keep the
+  page straight to the point.
+- **Bugs:** None.
+
 ## How I work with Claude Code
 
 1. **One bounded task at a time.** Each prompt names the files, the exact
